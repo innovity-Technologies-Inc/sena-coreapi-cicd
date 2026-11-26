@@ -109,6 +109,15 @@
       changed_when: false
       no_log: true
 
+    - name: Verify the staging docs image manifest before migration
+      ansible.builtin.command:
+        argv: [docker, manifest, inspect, '{{ app_docs_image_registry }}:{{ image_tag }}']
+      environment:
+        DOCKER_CONFIG: '{{ app_docker_auth_directory.path }}'
+      changed_when: false
+      no_log: true
+      when: app_environment == 'staging'
+
     - name: Inspect content-versioned Firebase secrets
       ansible.builtin.command:
         argv: [docker, secret, ls, --format, '{% raw %}{{.Name}}{% endraw %}']
@@ -212,6 +221,21 @@
           - '{{ app_stack_name }}_queue'
         stdin: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../scripts/swarm_wait.py') }}"
       changed_when: false
+
+    - name: Require staging docs service convergence
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_python_interpreter | default('/usr/bin/python3') }}"
+          - '-'
+          - convergence
+          - --timeout
+          - '{{ app_deployment_timeout | string }}'
+          - --image
+          - '{{ app_docs_image_registry }}:{{ image_tag }}'
+          - '{{ app_stack_name }}_docs'
+        stdin: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../scripts/swarm_wait.py') }}"
+      changed_when: false
+      when: app_environment == 'staging'
 
     - name: Remove the obsolete host environment file after successful deployment
       ansible.builtin.file:

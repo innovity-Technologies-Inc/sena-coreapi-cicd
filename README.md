@@ -11,8 +11,8 @@ flowchart TD
     A[Checkout CI/CD repository] --> B[Select staging or production]
     B --> P{Deployment mode}
     P -->|build-and-deploy| C[Checkout selected Sena branch]
-    C --> D[Build production PHP image]
-    D --> E[Push build-specific tag to Harbor]
+    C --> D[Build PHP image and staging docs image]
+    D --> E[Push build-specific images to Harbor]
     E --> F[Decrypt environment Vault and validate stacks]
     P -->|redeploy| R[Validate existing image tag and environment]
     R --> F
@@ -24,8 +24,8 @@ flowchart TD
     I -->|Exit 0| J[Remove successful migration stack]
     I -->|Failure or timeout| K[Stop and retain migration tasks]
     K --> L[Fail deployment before app update]
-    J --> M[Deploy app, scheduler, and queue services]
-    M --> N[Verify requested image and all three services]
+    J --> M[Deploy app, scheduler, queue, and staging docs]
+    M --> N[Verify requested images and all enabled services]
     N --> O[Remove obsolete host env file]
 ```
 
@@ -42,6 +42,7 @@ The application stack is `sena-app`. Migration uses a separate, uniquely named `
 | Group variables | `ansible/group_vars/staging/main.yml` | `ansible/group_vars/production/main.yml` |
 | Manager address | `172.17.0.206` | Existing `172.17.0.239` entry must be verified |
 | Published FastCGI port | `9000` | `9000` |
+| Documentation service | `sena-app_docs`, HTTP port `9100` | Disabled |
 | App replicas | `2` | `2` |
 | Scheduler replicas | `1` | `1` |
 | Queue replicas | `1` | `1` |
@@ -190,6 +191,16 @@ Each long-running service uses `restart_policy.condition: any` with a five-secon
 Keep one scheduler replica initially. The application must apply `onOneServer()` to each scheduled task before increasing `app_scheduler_replicas`; all schedulers must use the same shared cache for those locks. The configured database cache supports this. Missed scheduled times during downtime are not automatically replayed.
 
 Queue workers can scale independently and reserve different jobs from the shared PostgreSQL queue. Keep `DB_QUEUE_RETRY_AFTER` greater than the worker timeout of 60 seconds; the project's default is 90 seconds. Interrupted jobs can be retried, so job handlers must tolerate repeated execution. Scheduler locks prevent duplicate scheduling; they do not guarantee exactly-once execution of queued jobs.
+
+## Staging documentation
+
+Staging includes one `sena-app_docs` replica built from the application repository's `docs/Dockerfile`, matching the `docs` service in its `docker-compose.yml`. The image contains `docs/content`, `mkdocs.yml`, and the locked Python dependencies. Swarm uses the files included in the image rather than development bind mounts from a checkout.
+
+During staging builds, Jenkins builds and pushes `imageregistry.gen-itech.com/senacoreapi/coreapi-docs:TAG` alongside the PHP image, using the same build tag. Production skips the docs build, push, deployment, and verification. The docs service runs the image's MkDocs server on port `8000`, uses the shared overlay network, and has an HTTP health check and `restart_policy.condition: any`.
+
+Docs are available at `http://172.17.0.206:9100/` through Swarm ingress; the published port is available on each Swarm node. Set `app_docs_published_port` in staging's `main.yml` to change the host port. This service serves HTTP; it does not use the app's FastCGI port. Host nginx can proxy a dedicated documentation hostname to `http://127.0.0.1:9100`.
+
+Run `build-and-deploy` for staging once to publish the first docs image. Subsequent staging redeploys require both the app and docs images to exist with the selected tag. Ansible checks both manifests before migration and verifies each service against its own image after deployment. To update documentation content, build a new staging tag.
 
 ## Jenkins deployment
 

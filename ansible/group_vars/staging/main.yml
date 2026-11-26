@@ -2,6 +2,9 @@
 # Deployment environment; encrypted secrets belong in vault.yml beside this file.
 app_environment: staging
 
+# Documentation HTTP port published through Swarm ingress, only in staging.
+app_docs_published_port: 9100
+
 # Shared storage exported by the staging manager; tasks can use either NFS client.
 app_storage_backend: nfs
 app_nfs_server: 172.17.0.206

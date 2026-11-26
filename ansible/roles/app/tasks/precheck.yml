@@ -50,6 +50,15 @@
       - app_queue_replicas | string is match('^[1-9][0-9]*$')
     fail_msg: App, scheduler, and queue replica counts must be positive integers.
 
+- name: Validate staging documentation settings
+  ansible.builtin.assert:
+    that:
+      - app_docs_image_registry | length > 0
+      - app_docs_published_port | int > 0 and app_docs_published_port | int < 65536
+      - app_docs_published_port | int != app_published_port | int
+    fail_msg: Supply a docs image registry and an available HTTP port distinct from PHP-FPM.
+  when: app_environment == 'staging'
+
 - name: Validate manager-owned NFS storage settings
   ansible.builtin.assert:
     that:

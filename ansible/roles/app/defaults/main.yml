@@ -23,6 +23,10 @@ app_queue_replicas: 1
 app_fpm_port: 9000
 app_published_port: 9000
 
+# Staging documentation image; its Dockerfile serves HTTP on port 8000.
+app_docs_image_registry: '{{ app_image_registry }}-docs'
+app_docs_published_port: 9100
+
 # Deployment waits and health checks.
 app_migration_timeout: 600
 app_deployment_timeout: 600

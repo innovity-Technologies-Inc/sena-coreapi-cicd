@@ -107,8 +107,15 @@ pipeline {
             }
             steps {
                 dir(env.APP_BASE_DIR) {
-                    sh '''docker build --target prod --file Dockerfile \
-                        --tag "$IMAGE_URL/$IMAGE_REPO:$IMAGE_TAG" .'''
+                    sh '''#!/bin/sh
+                        set -eu
+                        docker build --target prod --file Dockerfile \
+                            --tag "$IMAGE_URL/$IMAGE_REPO:$IMAGE_TAG" .
+                        if [ "$DEPLOY_ENV" = staging ]; then
+                            docker build --file docs/Dockerfile \
+                                --tag "$IMAGE_URL/${IMAGE_REPO}-docs:$IMAGE_TAG" docs
+                        fi
+                    '''
                 }
             }
         }
@@ -131,6 +138,9 @@ pipeline {
                         printf '%s' "$HARBOR_PASSWORD" | docker login "$IMAGE_URL" \
                             --username "$HARBOR_USER" --password-stdin
                         docker push "$IMAGE_URL/$IMAGE_REPO:$IMAGE_TAG"
+                        if [ "$DEPLOY_ENV" = staging ]; then
+                            docker push "$IMAGE_URL/${IMAGE_REPO}-docs:$IMAGE_TAG"
+                        fi
                     '''
                 }
             }
