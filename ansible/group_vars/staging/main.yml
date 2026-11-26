@@ -2,6 +2,9 @@
 # Deployment environment; encrypted secrets belong in vault.yml beside this file.
 app_environment: staging
 
+# Backend service replicas.
+app_service_replicas: 1
+
 # Documentation HTTP port published through Swarm ingress, only in staging.
 app_docs_published_port: 9100
 

@@ -43,14 +43,14 @@ The application stack is `sena-app`. Migration uses a separate, uniquely named `
 | Manager address | `172.17.0.206` | Existing `172.17.0.239` entry must be verified |
 | Published FastCGI port | `9000` | `9000` |
 | Documentation service | `sena-app_docs`, HTTP port `9100` | Disabled |
-| App replicas | `2` | `2` |
+| App replicas | `1` | `2` |
 | Scheduler replicas | `1` | `1` |
 | Queue replicas | `1` | `1` |
 | Deployment directory | `/opt/core-api/deploy` | `/opt/core-api/deploy` |
 | Storage backend | NFS volume `sena-staging-storage` | Local bind mount |
 | Storage source | `172.17.0.206:/opt/core-api/core-api/storage` | `/opt/core-api/core-api/storage` |
 
-The role targets exactly one manager. Staging app, scheduler, queue, and migration tasks can run on either configured NFS client node. Production retains its local storage bind mount and manager placement constraint. Both environments run two app replicas, one scheduler replica, and one queue replica; their counts are independent.
+The role targets exactly one manager. Staging app, scheduler, queue, and migration tasks can run on either configured NFS client node. Production retains its local storage bind mount and manager placement constraint. Staging runs one app replica and production runs two; both environments run one scheduler replica and one queue replica. Their counts are independent.
 
 Non-secret runtime properties belong in `ansible/group_vars/<environment>/main.yml` under `app_environment_overrides`. Shared defaults are in `ansible/roles/app/defaults/main.yml`. The final environment combines defaults, environment overrides, and decrypted Vault secrets, and sets `APP_ENV` and `APP_DEBUG=false`.
 
